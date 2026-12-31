@@ -6,6 +6,8 @@ settings file, but runs entirely on the TV: there is no extra server to host.
 
 ![TizenFrame showing a landscape photo with the clock, weather, photo date and location](docs/screenshot.jpg)
 
+New here? See [Getting started](#getting-started).
+
 ## Features
 
 - Random photos from the whole library, mixed with "on this day" memories and birthday photos
@@ -15,6 +17,8 @@ settings file, but runs entirely on the TV: there is no extra server to host.
 - Fade out / fade in between photos
 - Clock, date and current weather
 - Captions with icons: date, description, albums, people and location
+- Settings screen on the TV, used with the remote
+- Text colour that adapts to the photo behind it (optional)
 - Skips photos the server cannot deliver, and retries by itself when the connection drops
 - Turns off the TV screensaver while it runs
 
@@ -25,8 +29,8 @@ settings file, but runs entirely on the TV: there is no extra server to host.
   HTTPS, the certificate must be valid.
 - Immich API key
 - [OpenWeatherMap](https://openweathermap.org/api) API key (optional, for weather)
-- On the PC: [Node.js](https://nodejs.org) 18 or newer, and
-  [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) to sign and install the app
+- On the PC: [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) to sign and install the app, and
+  [Node.js](https://nodejs.org) 18 or newer if you build it yourself
 
 ### Immich API key permissions
 
@@ -36,7 +40,27 @@ The app only reads data. A key limited to these permissions should be enough (no
 
 The `Tags` setting also needs `tag.read`.
 
+## Getting started
+
+You do not need to build anything or edit a settings file.
+
+1. **Create an Immich API key.** In the Immich web app, open **Account Settings > API Keys** and create a key with
+   [these permissions](#immich-api-key-permissions). Copy it: Immich shows it only once.
+2. **Download the app.** Get `TizenFrame-release.wgt` from the
+   [Releases page](https://github.com/Colifari/TizenFrame/releases).
+3. **Install it** with Apps2Samsung, as described in [Install on the TV](#install-on-the-tv).
+4. **Start TizenFrame on the TV.** The first time, it opens the settings screen at **Immich server**:
+   - **Address**: press OK, type the address of your server, for example `http://192.168.1.10:2283` (without
+     `/api`), then press Done on the keyboard.
+   - **API key**: do the same with the key from step 1.
+5. **Press Back.** The slideshow starts.
+
+To change anything later, press **Up** during the slideshow. For weather, enter your OpenWeatherMap key and your
+latitude and longitude under **Weather**. See [Settings](#settings) for what everything does.
+
 ## Build
+
+Only needed to build your own settings into the app, or to change it.
 
 1. Create `Settings.yml` in the project folder (see [Settings](#settings)).
 2. Run:
@@ -52,19 +76,28 @@ The result is `dist/TizenFrame.wgt`. To build from another settings file:
 npm run build -- path/to/Other.yml
 ```
 
-> **Keep `Settings*.yml` and everything in `dist/` private.** They contain your API keys. Both are listed in
+### Release build
+
+```
+npm run build:release
+```
+
+This makes `dist/TizenFrame-release.wgt` from `Settings_sample.yml`, without a server address or keys. It never
+reads `Settings.yml`, so it is the **only** package that is safe to publish.
+
+> **Keep `Settings*.yml` and everything else in `dist/` private.** They contain your API keys. Both are listed in
 > `.gitignore`.
 
 ## Install on the TV
 
 1. Turn on Developer Mode: open **Apps** on the TV, enter `12345` with the remote, switch Developer Mode on,
    enter the IP address of your PC, then restart the TV.
-2. Open Apps2Samsung, select the TV, choose `dist/TizenFrame.wgt` and press **Install**.
+2. Open Apps2Samsung, select the TV, choose the `.wgt` file and press **Install**.
 
 The package is built unsigned; Apps2Samsung signs it with your Samsung certificate.
 
-To update, build again and install over the existing app. When you release a change, raise `version` in
-`app/config.xml`.
+To update, download or build the new version and install it over the existing app. When you release a change,
+raise `version` in `app/config.xml`.
 
 ## Remote control
 
@@ -72,11 +105,31 @@ To update, build again and install over the existing app. When you release a cha
 | --- | --- |
 | Left / Right | Previous / next photo |
 | OK or Play/Pause | Pause or resume |
+| Up / Down | Open the [settings screen](#changing-settings-on-the-tv) |
 | Back | Exit |
 
 ## Settings
 
-Settings are built into the app, so **rebuild and reinstall after every change**.
+`Settings.yml` is built into the app and gives the starting values, so **rebuild and reinstall after changing
+it**. Every setting listed below can also be changed on the TV.
+
+### Changing settings on the TV
+
+Press Up or Down during the slideshow. Tizen has no documented way for an app to add its settings to the TV's
+own Settings menu, so the screen is part of the app.
+
+| Button | Action |
+| --- | --- |
+| Up / Down | Move |
+| OK | Switch, type a value, or open a list of albums, people or tags |
+| Left / Right | Previous / next common value |
+| Back | Return or close; the slideshow restarts if something changed |
+
+- Changes are saved on the TV and win over `Settings.yml`, also after an update. They are marked with ●.
+- **Undo all changes made on this TV**, at the bottom, goes back to `Settings.yml`.
+- Anyone with the remote can change the settings, including the exclusions. Stored API keys are not displayed.
+
+### Example
 
 Minimal example:
 
@@ -132,6 +185,7 @@ On/off settings that are left out are off.
 | `Language` | Language for day and month names and the weather text | `en` |
 | `PrimaryColor` | Colour of text, icons and the line between side-by-side photos | `#f5deb3` |
 | `SecondaryColor` | Colour of the shadow behind text and icons | `#000000` |
+| `AutoContrast` | For each photo, every text block uses whichever of the two colours stands out more from what is behind it. Dark text gets a thin grey shadow, light text a shadow in the darker colour | off |
 | `BaseFontSize` | Scales all text and icons | `17px` |
 
 Date formats can use `yyyy yy MMMM MMM MM M dd d eeee eee HH H hh h mm ss a`.
@@ -196,7 +250,7 @@ Errors appear in the top left corner of the screen.
 | `Cannot load photos (Failed to fetch)` | The TV cannot reach the server: check the address, port, certificate and network. If those are fine, the TV may be blocking the request; allow cross-origin requests (CORS) in your reverse proxy, including the `x-api-key` header. |
 | `Cannot load photos (HTTP 401)` or `403` | The API key is wrong or lacks a permission |
 | `Cannot load photos (no photos match the settings)` | Loosen the date or rating filters |
-| `album not found`, `person not found` or `tag not found` | Check the spelling in `Settings.yml`, then rebuild |
+| `album not found`, `person not found` or `tag not found` | Clear the entry marked "not found" on the settings screen, or correct `Settings.yml` and rebuild |
 | `Tags needs an API key with the tag.read permission` | Add that permission to the key in Immich |
 | Weather is missing | Check `WeatherApiKey` and `WeatherLatLong` |
 | Old app icon after an update | Uninstall the app, then install it again |
@@ -206,6 +260,7 @@ Errors appear in the top left corner of the screen.
 | Path | Purpose |
 | --- | --- |
 | `app/app.js` | Slideshow, captions, clock, weather and remote control |
+| `app/settings.js` | Settings screen and the values saved on the TV |
 | `app/style.css`, `app/index.html` | Layout |
 | `app/config.xml` | Tizen app manifest: ID, version and privileges |
 | `app/icon.png` | App icon |

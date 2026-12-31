@@ -383,6 +383,98 @@
     return { photos, el };
   }
 
+  // ---------- automatic contrast ----------
+  // The slide is redrawn at a tenth of its size to measure the brightness behind each text block.
+  const SAMPLE = 0.1;
+  const sampler = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+
+  // Logarithm of the WCAG relative luminance; the difference between two is their contrast.
+  function brightness(r, g, b) {
+    const linear = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    return Math.log(0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05);
+  }
+
+  // Lets the canvas parse the colour, so any CSS colour works in the settings.
+  function colorBrightness(color) {
+    sampler.fillStyle = color;
+    sampler.fillRect(0, 0, 1, 1);
+    return brightness(...sampler.getImageData(0, 0, 1, 1).data);
+  }
+  // Measured once, before drawSample scales the canvas.
+  const primary = colorBrightness(C.PrimaryColor || '#f5deb3');
+  const secondary = colorBrightness(C.SecondaryColor || '#000000');
+
+  function drawSample(slide) {
+    sampler.canvas.width = Math.ceil(window.innerWidth * SAMPLE);
+    sampler.canvas.height = Math.ceil(window.innerHeight * SAMPLE);
+    sampler.scale(SAMPLE, SAMPLE);
+    sampler.fillStyle = '#000';
+    sampler.fillRect(0, 0, window.innerWidth, window.innerHeight);
+    for (const panel of slide.querySelectorAll('.panel')) {
+      const blur = panel.querySelector('canvas');
+      if (blur) {
+        const p = panel.getBoundingClientRect();
+        sampler.globalAlpha = Number(getComputedStyle(blur).opacity);
+        sampler.drawImage(blur, p.left, p.top, p.width, p.height);
+        sampler.globalAlpha = 1;
+      }
+      const img = panel.querySelector('img');
+      const f = img.parentNode.getBoundingClientRect();
+      const cover = Math.max(f.width / img.naturalWidth, f.height / img.naturalHeight);
+      const width = img.naturalWidth * cover;
+      const height = img.naturalHeight * cover;
+      const [x, y] = getComputedStyle(img).transformOrigin.split(' ').map(parseFloat);
+      const zoom = C.ImageZoom ? 1.15 : 1; // halfway through the zoom
+      sampler.save();
+      sampler.beginPath();
+      sampler.rect(f.left, f.top, f.width, f.height);
+      sampler.clip();
+      sampler.translate(f.left + x, f.top + y);
+      sampler.scale(zoom, zoom);
+      sampler.drawImage(img, (f.width - width) / 2 - x, (f.height - height) / 2 - y, width, height);
+      sampler.restore();
+    }
+  }
+
+  // True when the secondary colour stands out better than the primary one in this area.
+  function needsSwap({ left, top, right, bottom }) {
+    const x = Math.max(0, Math.floor(left * SAMPLE));
+    const y = Math.max(0, Math.floor(top * SAMPLE));
+    const width = Math.min(sampler.canvas.width, Math.ceil(right * SAMPLE)) - x;
+    const height = Math.min(sampler.canvas.height, Math.ceil(bottom * SAMPLE)) - y;
+    if (width <= 0 || height <= 0) return false;
+    const { data } = sampler.getImageData(x, y, width, height);
+    let gain = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const b = brightness(data[i], data[i + 1], data[i + 2]);
+      gain += Math.abs(b - secondary) - Math.abs(b - primary);
+    }
+    return gain > 0;
+  }
+
+  function setSwap(el, swap) {
+    el.classList.toggle('swapped', swap);
+    el.classList.toggle('dark-text', swap === secondary < primary);
+  }
+
+  // Colours the captions of a slide already in the page, and returns a function that colours
+  // the text outside the slide, to be called when the new photo starts to appear.
+  function applyContrast(slide) {
+    drawSample(slide);
+    for (const caption of slide.querySelectorAll('.caption')) {
+      setSwap(caption, needsSwap(caption.getBoundingClientRect()));
+    }
+    // The pause sign and the status are usually hidden, so their corners are measured instead.
+    const w = window.innerWidth;
+    const bottom = window.innerHeight * 0.1;
+    const swaps = [
+      ['info', $('info').getBoundingClientRect()],
+      ['paused', { left: w * 0.9, top: 0, right: w, bottom }],
+      ['status', { left: 0, top: 0, right: w * 0.35, bottom }],
+    ].map(([id, area]) => [id, needsSwap(area)]);
+    return () => swaps.forEach(([id, swap]) => setSwap($(id), swap));
+  }
+
   // ---------- slideshow ----------
   const stage = $('stage');
   const history = [];
@@ -421,6 +513,7 @@
     current = slide.el;
     stage.appendChild(current);
     current.getBoundingClientRect(); // commit opacity 0 so the fade runs
+    if (C.AutoContrast) setTimeout(applyContrast(current), old ? fade / 2 : 0);
     if (old) {
       current.style.transitionDelay = fade / 2 + 25 + 'ms';
       old.style.transitionDelay = '0ms';
@@ -458,7 +551,7 @@
       prepareNext();
     } catch (e) {
       console.error('slide', e);
-      $('status').textContent = 'Cannot load photos (' + e.message + '). Retrying…';
+      $('status').textContent = 'Cannot load photos (' + e.message + '). Retrying… Press Up for settings.';
       delay = 10000;
     } finally {
       busy = false;
@@ -531,6 +624,9 @@
   root.style.fontSize = C.BaseFontSize || '17px';
   root.style.setProperty('--primary', C.PrimaryColor || '#f5deb3');
   root.style.setProperty('--secondary', C.SecondaryColor || '#000000');
+  // Light text always gets the darker colour as its shadow; dark text has its own in style.css.
+  if (C.AutoContrast && primary < secondary) root.style.setProperty('--secondary', C.PrimaryColor || '#f5deb3');
+  root.style.setProperty('--swapped-primary', C.SecondaryColor || '#000000');
   root.style.setProperty('--fade', fade / 2 + 'ms');
   root.style.setProperty('--zoom-time', interval + 2 * fade + 'ms');
   document.body.classList.toggle('zoom', Boolean(C.ImageZoom));
@@ -545,5 +641,6 @@
     updateWeather();
     setInterval(updateWeather, 10 * 60 * 1000);
   }
-  go(1);
+  if (C.ImmichServerUrl && C.ApiKey) go(1);
+  else $('status').textContent = 'Press Up to enter your Immich address and API key.';
 })();
