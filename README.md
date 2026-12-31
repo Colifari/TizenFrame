@@ -185,7 +185,7 @@ On/off settings that are left out are off.
 | `Language` | Language for day and month names and the weather text | `en` |
 | `PrimaryColor` | Colour of text, icons and the line between side-by-side photos | `#f5deb3` |
 | `SecondaryColor` | Colour of the shadow behind text and icons | `#000000` |
-| `AutoContrast` | For each photo, every text block uses whichever of the two colours stands out more from what is behind it. Dark text gets a thin grey shadow, light text a shadow in the darker colour | off |
+| `AutoContrast` | For each photo, every text block uses the lighter of the two colours, or the darker one where the background is bright throughout. Dark text gets a thin grey shadow, light text a shadow in the darker colour | off |
 | `BaseFontSize` | Scales all text and icons | `17px` |
 
 Date formats can use `yyyy yy MMMM MMM MM M dd d eeee eee HH H hh h mm ss a`.

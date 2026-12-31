@@ -388,21 +388,36 @@
   const SAMPLE = 0.1;
   const sampler = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
 
-  // Logarithm of the WCAG relative luminance; the difference between two is their contrast.
-  function brightness(r, g, b) {
+  // Dark text is unreadable below this contrast; it may be so in at most this share of its area.
+  const MIN_DARK_CONTRAST = 30;
+  const MAX_UNREADABLE = 0.15;
+  // How much more contrast than light text it needs on average.
+  const DARK_MARGIN = 15;
+
+  // WCAG relative luminance, 0 to 1.
+  function luminance(r, g, b) {
     const linear = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    return Math.log(0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) + 0.05);
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+  }
+
+  // Perceived contrast, 0 to about 100, after APCA. The simpler WCAG ratio overrates black text
+  // on mid-tones, which made it win on asphalt, foliage and the blurred borders.
+  function contrast(text, background) {
+    const soften = y => y < 0.022 ? y + (0.022 - y) ** 1.414 : y;
+    const t = soften(text);
+    const b = soften(background);
+    return 114 * Math.abs(b > t ? b ** 0.56 - t ** 0.57 : b ** 0.65 - t ** 0.62);
   }
 
   // Lets the canvas parse the colour, so any CSS colour works in the settings.
-  function colorBrightness(color) {
+  function colorLuminance(color) {
     sampler.fillStyle = color;
     sampler.fillRect(0, 0, 1, 1);
-    return brightness(...sampler.getImageData(0, 0, 1, 1).data);
+    return luminance(...sampler.getImageData(0, 0, 1, 1).data);
   }
   // Measured once, before drawSample scales the canvas.
-  const primary = colorBrightness(C.PrimaryColor || '#f5deb3');
-  const secondary = colorBrightness(C.SecondaryColor || '#000000');
+  const primary = colorLuminance(C.PrimaryColor || '#f5deb3');
+  const secondary = colorLuminance(C.SecondaryColor || '#000000');
 
   function drawSample(slide) {
     sampler.canvas.width = Math.ceil(window.innerWidth * SAMPLE);
@@ -436,7 +451,9 @@
     }
   }
 
-  // True when the secondary colour stands out better than the primary one in this area.
+  // True when the secondary colour suits this area better than the primary one. The darker of the
+  // two must win clearly on average and be readable nearly everywhere: light text has a strong shadow
+  // that carries it over bright patches, while dark text disappears in dark ones.
   function needsSwap({ left, top, right, bottom }) {
     const x = Math.max(0, Math.floor(left * SAMPLE));
     const y = Math.max(0, Math.floor(top * SAMPLE));
@@ -444,12 +461,19 @@
     const height = Math.min(sampler.canvas.height, Math.ceil(bottom * SAMPLE)) - y;
     if (width <= 0 || height <= 0) return false;
     const { data } = sampler.getImageData(x, y, width, height);
+    const dark = Math.min(primary, secondary);
+    const light = Math.max(primary, secondary);
     let gain = 0;
+    let unreadable = 0;
     for (let i = 0; i < data.length; i += 4) {
-      const b = brightness(data[i], data[i + 1], data[i + 2]);
-      gain += Math.abs(b - secondary) - Math.abs(b - primary);
+      const background = luminance(data[i], data[i + 1], data[i + 2]);
+      const darkContrast = contrast(dark, background);
+      gain += darkContrast - contrast(light, background);
+      if (darkContrast < MIN_DARK_CONTRAST) unreadable++;
     }
-    return gain > 0;
+    const pixels = data.length / 4;
+    const useDark = gain > DARK_MARGIN * pixels && unreadable <= MAX_UNREADABLE * pixels;
+    return useDark === secondary < primary;
   }
 
   function setSwap(el, swap) {
