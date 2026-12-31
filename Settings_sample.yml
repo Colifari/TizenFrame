@@ -1,0 +1,47 @@
+General:
+  PhotoDateFormat: dd.MM.yyyy
+  ImageLocationFormat: 'City,State,Country'
+  WeatherApiKey: 'your-openweathermap-key'
+  UnitSystem: metric
+  WeatherLatLong: '40.7128, -74.0060'
+  Language: en
+  Interval: 45
+  TransitionDuration: 2
+  ShowClock: true
+  ClockFormat: 'HH:mm'
+  ClockDateFormat: 'eee, MMM d'
+  ShowPhotoDate: true
+  ShowImageDesc: true
+  ShowPeopleDesc: true
+  ShowAlbumName: true
+  ShowImageLocation: true
+  PrimaryColor: '#f5deb3'
+  SecondaryColor: '#000000'
+  BaseFontSize: 17px
+  ShowWeatherDescription: true
+  WeatherIconUrl: 'https://openweathermap.org/img/wn/{IconId}.png'
+  ImageZoom: true
+  ImageFill: false
+  Layout: splitview
+Accounts:
+  - ImmichServerUrl: 'https://immich.example.com'
+    ApiKey: 'your-immich-api-key'
+
+    ImagesFromDate: null
+    ShowOnThisDayMemories: true
+    ShowBirthdayMemories: true
+    ShowArchived: false
+    ImagesFromDays: null
+    ImagesUntilDate: null
+    Rating: null
+
+    # Names or IDs, one per line, for example:
+    #   Albums:
+    #     - Summer 2024
+    # Tags use the full path, for example Travel/Europe
+    Albums:
+    ExcludedAlbums:
+    People:
+    ExcludedPeople:
+    Tags:
+    ExcludedTags:

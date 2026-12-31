@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=1920, user-scalable=no">
+  <title>TizenFrame</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="$WEBAPIS/webapis/webapis.js"></script>
+</head>
+<body>
+  <div id="stage"></div>
+  <div id="info">
+    <div id="date"></div>
+    <div id="clock"></div>
+    <div id="weather" hidden>
+      <div id="weather-now">
+        <img id="weather-icon" alt="">
+        <span id="weather-temp"></span>
+      </div>
+      <div id="weather-desc"></div>
+    </div>
+  </div>
+  <div id="paused" hidden>&#10074;&#10074;</div>
+  <div id="status">Loading&hellip;</div>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

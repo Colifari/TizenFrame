@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# contain API keys
+Settings*.yml
+!Settings_sample.yml
